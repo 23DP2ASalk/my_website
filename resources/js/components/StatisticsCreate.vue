@@ -12,11 +12,11 @@
       <v-spacer></v-spacer>
 
       <v-btn href="/dashboard" variant="text" prepend-icon="mdi-home" class="mr-2">
-        Dashboard
+        Pārskats
       </v-btn>
 
       <v-btn href="/statistics" variant="text" prepend-icon="mdi-chart-line" class="mr-2">
-        My Statistics
+        Mana statistika
       </v-btn>
 
       <v-btn icon @click="toggleTheme">
@@ -39,11 +39,23 @@
           <v-divider></v-divider>
           <v-list-item href="/dashboard">
             <template v-slot:prepend><v-icon>mdi-home</v-icon></template>
-            <v-list-item-title>Dashboard</v-list-item-title>
+            <v-list-item-title>Pārskats</v-list-item-title>
+          </v-list-item>
+          <v-list-item v-if="userRole === 'analyzer'" href="/statistics/create">
+            <template v-slot:prepend><v-icon>mdi-plus-circle</v-icon></template>
+            <v-list-item-title>Pievienot statistiku</v-list-item-title>
+          </v-list-item>
+          <v-list-item v-if="userRole === 'analyzer'" href="/teams">
+            <template v-slot:prepend><v-icon>mdi-account-group</v-icon></template>
+            <v-list-item-title>Komandu pārvaldība</v-list-item-title>
           </v-list-item>
           <v-list-item href="/statistics">
             <template v-slot:prepend><v-icon>mdi-chart-line</v-icon></template>
-            <v-list-item-title>My Statistics</v-list-item-title>
+            <v-list-item-title>Mana statistika</v-list-item-title>
+          </v-list-item>
+          <v-list-item v-if="isAdmin" href="/admin">
+            <template v-slot:prepend><v-icon>mdi-shield-crown</v-icon></template>
+            <v-list-item-title>Admin panelis</v-list-item-title>
           </v-list-item>
           <v-list-item @click="logout">
             <template v-slot:prepend><v-icon>mdi-logout</v-icon></template>
@@ -56,9 +68,11 @@
     <!-- Navigation Drawer -->
     <v-navigation-drawer v-model="drawer" temporary>
       <v-list>
-        <v-list-item prepend-icon="mdi-home" title="Dashboard" href="/dashboard"></v-list-item>
-        <v-list-item prepend-icon="mdi-chart-line" title="My Statistics" href="/statistics"></v-list-item>
-        <v-list-item prepend-icon="mdi-plus-circle" title="Add Statistics" href="/statistics/create"></v-list-item>
+        <v-list-item prepend-icon="mdi-home" title="Pārskats" href="/dashboard"></v-list-item>
+        <v-list-item prepend-icon="mdi-chart-line" title="Mana statistika" href="/statistics"></v-list-item>
+        <v-list-item v-if="userRole === 'analyzer'" prepend-icon="mdi-plus-circle" title="Pievienot statistiku" href="/statistics/create"></v-list-item>
+        <v-list-item v-if="userRole === 'analyzer'" prepend-icon="mdi-account-group" title="Komandu pārvaldība" href="/teams"></v-list-item>
+        <v-list-item v-if="isAdmin" prepend-icon="mdi-shield-crown" title="Admin panelis" href="/admin"></v-list-item>
       </v-list>
     </v-navigation-drawer>
 
@@ -87,13 +101,35 @@
                 <v-form @submit.prevent="submit">
                   <!-- Sport Type -->
                   <v-select
-                    v-model="form.sport_type"
-                    :items="sportTypes"
-                    label="Sporta veids *"
-                    prepend-inner-icon="mdi-basketball"
+                    v-model="form.team_id"
+                    :items="teams"
+                    item-title="name"
+                    item-value="id"
+                    label="Komanda *"
+                    prepend-inner-icon="mdi-account-group"
                     variant="outlined"
-                    :error-messages="errors.sport_type"
-                    @update:modelValue="onSportChange"
+                    :error-messages="errors.team_id"
+                    @update:modelValue="onTeamChange"
+                    class="mb-4"
+                  ></v-select>
+
+                  <v-alert v-if="selectedTeam && selectedTeam.sport_type" type="info" variant="tonal" class="mb-4">
+                    Komandas sporta veids: {{ selectedTeam.sport_type }}
+                  </v-alert>
+                  <v-alert v-else-if="selectedTeam" type="warning" variant="tonal" class="mb-4">
+                    Vispirms <a href="/teams">iestati komandas sporta veidu</a>.
+                  </v-alert>
+
+                  <v-select
+                    v-model="form.user_id"
+                    :items="selectedTeamPlayers"
+                    item-title="name"
+                    item-value="id"
+                    label="Spēlētājs *"
+                    prepend-inner-icon="mdi-account"
+                    variant="outlined"
+                    :error-messages="errors.user_id"
+                    :disabled="!form.team_id"
                     class="mb-4"
                   ></v-select>
 
@@ -200,6 +236,29 @@
                     </v-row>
                   </div>
 
+                  <div v-if="sportStatFields.length" class="stats-section">
+                    <h3 class="text-h5 mb-4 d-flex align-center">
+                      <v-icon class="mr-2" color="primary">mdi-chart-bar</v-icon>
+                      {{ sportLabel(form.sport_type) }} — statistika
+                    </h3>
+                    <v-row>
+                      <v-col
+                        v-for="field in sportStatFields"
+                        :key="field.key"
+                        cols="6"
+                        md="4"
+                      >
+                        <v-text-field
+                          v-model.number="form.custom_stats[field.key]"
+                          type="number"
+                          :label="field.label"
+                          variant="outlined"
+                          min="0"
+                        ></v-text-field>
+                      </v-col>
+                    </v-row>
+                  </div>
+
                   <v-divider class="my-6"></v-divider>
 
                   <!-- Notes -->
@@ -220,6 +279,7 @@
                       size="large"
                       prepend-icon="mdi-content-save"
                       :loading="loading"
+                      :disabled="!form.team_id || !form.sport_type"
                     >
                       Saglabāt Statistiku
                     </v-btn>
@@ -294,9 +354,10 @@ import { useTheme } from 'vuetify';
 const theme = useTheme();
 
 const props = defineProps({
-  sportTypes: Array,
+  teams: Array,
   userName: String,
   userRole: String,
+  isAdmin: Boolean,
   csrfToken: String
 });
 
@@ -305,6 +366,8 @@ const loading = ref(false);
 const errors = ref({});
 
 const form = ref({
+  team_id: null,
+  user_id: null,
   sport_type: '',
   game_date: new Date().toISOString().split('T')[0],
   minutes_played: null,
@@ -326,7 +389,69 @@ const form = ref({
   blocks_volleyball: null,
   serves: null,
   digs: null,
-  aces: null
+  aces: null,
+  custom_stats: {}
+});
+
+const sportStatFields = computed(() => {
+  const fields = {
+    IceHockey: [
+      ['goals', 'Vārti'], ['assists', 'Rezultatīvas piespēles'], ['shots', 'Metieni'],
+      ['saves', 'Atvairījumi'], ['penalty_minutes', 'Soda minūtes']
+    ],
+    Floorball: [
+      ['goals', 'Vārti'], ['assists', 'Rezultatīvas piespēles'], ['shots', 'Metieni'],
+      ['saves', 'Atvairījumi'], ['penalty_minutes', 'Soda minūtes']
+    ],
+    Handball: [
+      ['goals', 'Vārti'], ['assists', 'Piespēles'], ['shots', 'Metieni'],
+      ['saves', 'Atvairījumi'], ['turnovers', 'Kļūdas']
+    ],
+    Rugby: [
+      ['tries', 'Piespēles zonā'], ['conversions', 'Realizācijas'], ['points', 'Punkti'],
+      ['tackles', 'Atņemšanas'], ['penalties', 'Soda sitieni']
+    ],
+    Baseball: [
+      ['hits', 'Sitieni pa bumbu'], ['runs', 'Pieskārieni mājām'], ['rbis', 'Izraidīšanas punkti'],
+      ['strikeouts', 'Izslēgumi'], ['errors', 'Kļūdas']
+    ],
+    Tennis: [
+      ['games_won', 'Uzvarētie geimi'], ['aces', 'Eisi'], ['double_faults', 'Dubultkļūdas'],
+      ['first_serve_percent', 'Pirmais serves %'], ['winners', 'Uzvarētie sitieni']
+    ],
+    TableTennis: [
+      ['games_won', 'Uzvarētās partijas'], ['points_won', 'Uzvarētie punkti'], ['aces', 'Eisi'],
+      ['errors', 'Kļūdas'], ['winners', 'Uzvarētie sitieni']
+    ],
+    Badminton: [
+      ['games_won', 'Uzvarētās partijas'], ['points_won', 'Uzvarētie punkti'], ['aces', 'Eisi'],
+      ['errors', 'Kļūdas'], ['winners', 'Uzvarētie sitieni']
+    ],
+    Swimming: [
+      ['distance_m', 'Distance (m)'], ['time_seconds', 'Laiks (sek.)'], ['laps', 'Garums'],
+      ['personal_bests', 'Personīgie rekordi'], ['place', 'Vieta']
+    ],
+    Athletics: [
+      ['distance_m', 'Distance (m)'], ['time_seconds', 'Laiks (sek.)'], ['height_m', 'Augstums (m)'],
+      ['attempts', 'Mēģinājumi'], ['place', 'Vieta']
+    ]
+  };
+  return (fields[form.value.sport_type] || []).map(([key, label]) => ({ key, label }));
+});
+
+const sportLabel = (sportType) => ({
+  IceHockey: 'Hokejs', Floorball: 'Florbols', Handball: 'Rokasbumba',
+  Rugby: 'Regbijs', Baseball: 'Beisbols', Tennis: 'Teniss',
+  TableTennis: 'Galda teniss', Badminton: 'Badmintons',
+  Swimming: 'Peldēšana', Athletics: 'Vieglatlētika'
+}[sportType] || sportType);
+
+const selectedTeam = computed(() => {
+  return props.teams?.find((team) => Number(team.id) === Number(form.value.team_id)) || null;
+});
+
+const selectedTeamPlayers = computed(() => {
+  return selectedTeam.value?.members || [];
 });
 
 const userInitial = computed(() => {
@@ -340,8 +465,7 @@ const toggleTheme = () => {
   localStorage.setItem('theme', theme.global.name.value);
 };
 
-const onSportChange = () => {
-  // Clear stats when sport changes
+const clearSportStats = () => {
   form.value.points = null;
   form.value.assists = null;
   form.value.rebounds = null;
@@ -357,6 +481,16 @@ const onSportChange = () => {
   form.value.serves = null;
   form.value.digs = null;
   form.value.aces = null;
+  form.value.custom_stats = {};
+};
+
+const onTeamChange = () => {
+  form.value.user_id = null;
+  const sportType = selectedTeam.value?.sport_type || '';
+  if (form.value.sport_type !== sportType) {
+    clearSportStats();
+  }
+  form.value.sport_type = sportType;
 };
 
 const submit = () => {
@@ -375,11 +509,22 @@ const submit = () => {
 
   // Add all form fields
   Object.keys(form.value).forEach(key => {
+    if (key === 'sport_type' || key === 'custom_stats') return;
     if (form.value[key] !== null && form.value[key] !== '') {
       const input = document.createElement('input');
       input.type = 'hidden';
       input.name = key;
       input.value = form.value[key];
+      formElement.appendChild(input);
+    }
+  });
+
+  Object.entries(form.value.custom_stats).forEach(([key, value]) => {
+    if (value !== null && value !== '') {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = `custom_stats[${key}]`;
+      input.value = value;
       formElement.appendChild(input);
     }
   });

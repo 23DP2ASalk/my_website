@@ -4,11 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Builder;
 
 class Statistic extends Model
 {
     protected $fillable = [
         'user_id',
+        'team_id',
         'sport_type',
         'game_date',
         'points',
@@ -26,6 +28,7 @@ class Statistic extends Model
         'serves',
         'digs',
         'aces',
+        'custom_stats',
         'minutes_played',
         'notes'
     ];
@@ -47,6 +50,7 @@ class Statistic extends Model
         'serves' => 'integer',
         'digs' => 'integer',
         'aces' => 'integer',
+        'custom_stats' => 'array',
         'minutes_played' => 'integer',
     ];
 
@@ -56,6 +60,47 @@ class Statistic extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function team(): BelongsTo
+    {
+        return $this->belongsTo(Team::class);
+    }
+
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isAdmin()) {
+            abort(403, 'Administrators do not have access to statistics.');
+        }
+
+        if ($user->role === User::ROLE_PLAYER) {
+            return $query->where('user_id', $user->id);
+        }
+
+        if (in_array($user->role, [User::ROLE_ANALYZER, User::ROLE_COACH, User::ROLE_MANAGER], true)) {
+            $teamIds = $user->role === User::ROLE_ANALYZER
+                ? $user->createdTeams()->select('teams.id')
+                : $user->teams()->select('teams.id');
+
+            if ($user->role === User::ROLE_ANALYZER) {
+                $teamPlayerIds = User::query()
+                    ->where('role', User::ROLE_PLAYER)
+                    ->whereHas('teams', fn ($teams) => $teams->whereIn('teams.id', $teamIds))
+                    ->select('users.id');
+
+                return $query->where(function (Builder $scope) use ($teamIds, $teamPlayerIds) {
+                    $scope->whereIn('team_id', $teamIds)
+                        ->orWhere(function (Builder $unassigned) use ($teamPlayerIds) {
+                            $unassigned->whereNull('team_id')
+                                ->whereIn('user_id', $teamPlayerIds);
+                        });
+                });
+            }
+
+            return $query->whereIn('team_id', $teamIds);
+        }
+
+        abort(403, 'Your role does not have access to statistics.');
     }
 
     /**

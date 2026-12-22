@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -59,8 +60,9 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'password' => ['required', 'confirmed', Password::defaults()],
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
             'is_admin' => 'boolean',
+            'role' => ['required', Rule::in(User::ADMIN_ASSIGNABLE_ROLES)],
         ]);
 
         $user = User::create([
@@ -68,6 +70,7 @@ class UserController extends Controller
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'is_admin' => $validated['is_admin'] ?? false,
+            'role' => $validated['role'],
         ]);
 
         return redirect()->route('admin.users.index')
@@ -92,14 +95,16 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
-            'password' => ['nullable', 'confirmed', Password::defaults()],
+            'password' => ['nullable', 'string', 'confirmed', Password::defaults()],
             'is_admin' => 'boolean',
+            'role' => ['required', Rule::in(User::ADMIN_ASSIGNABLE_ROLES)],
         ]);
 
         $user->update([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'is_admin' => $validated['is_admin'] ?? false,
+            'role' => $validated['role'],
         ]);
 
         if ($validated['password']) {
@@ -136,7 +141,11 @@ class UserController extends Controller
             return back()->with('error', 'You cannot change your own admin status.');
         }
 
-        $user->update(['is_admin' => !$user->is_admin]);
+        $isAdmin = !$user->is_admin;
+        $user->update([
+            'is_admin' => $isAdmin,
+            'role' => $isAdmin ? User::ROLE_ADMIN : User::ROLE_PLAYER,
+        ]);
 
         return back()->with('success', 'Admin status updated successfully.');
     }

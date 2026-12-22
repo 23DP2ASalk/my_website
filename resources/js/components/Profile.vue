@@ -1,7 +1,7 @@
 <template>
   <v-app>
     <v-app-bar color="primary" dark>
-      <v-btn icon @click="$router.back()">
+      <v-btn icon href="/dashboard">
         <v-icon>mdi-arrow-left</v-icon>
       </v-btn>
       <v-toolbar-title>Mans Profils</v-toolbar-title>
@@ -91,6 +91,7 @@
                     prepend-icon="mdi-lock"
                     variant="outlined"
                     type="password"
+                    autocomplete="current-password"
                     hint="Atstājiet tukšu, ja nevēlaties mainīt paroli"
                   ></v-text-field>
 
@@ -101,7 +102,11 @@
                     prepend-icon="mdi-lock-reset"
                     variant="outlined"
                     type="password"
-                    :rules="formData.current_password ? [rules.minLength] : []"
+                    autocomplete="new-password"
+                    maxlength="128"
+                    hint="Vismaz 10 rakstzīmes, lielais un mazais burts, cipars un speciālais simbols."
+                    persistent-hint
+                    :rules="formData.new_password ? [rules.passwordPolicy] : []"
                   ></v-text-field>
 
                   <!-- Confirm Password -->
@@ -111,6 +116,8 @@
                     prepend-icon="mdi-lock-check"
                     variant="outlined"
                     type="password"
+                    autocomplete="new-password"
+                    maxlength="128"
                     :rules="formData.new_password ? [rules.passwordMatch] : []"
                   ></v-text-field>
 
@@ -181,7 +188,14 @@ const userInitial = computed(() => {
 });
 
 const userRole = computed(() => {
-  return props.user.role === 'admin' ? 'Administrator' : 'Lietotājs';
+  const roleLabels = {
+    admin: 'Administrators',
+    coach: 'Treneris',
+    player: 'Sportists',
+    manager: 'Menedžeris',
+    analyzer: 'Analītiķis'
+  };
+  return roleLabels[props.user.role] || 'Lietotājs';
 });
 
 const createdAt = computed(() => {
@@ -198,8 +212,13 @@ const rules = {
     const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return pattern.test(value) || 'Nederīgs e-pasta formāts';
   },
-  minLength: value => {
-    return !value || value.length >= 8 || 'Parolei jābūt vismaz 8 simbolus garai';
+  passwordPolicy: value => {
+    const meetsRequirements = [...value].length >= 10
+      && /[a-z]/.test(value)
+      && /[A-Z]/.test(value)
+      && /\d/.test(value)
+      && /[\p{P}\p{S}]/u.test(value)
+    return meetsRequirements || 'Nepieciešamas 10+ rakstzīmes, lielais un mazais burts, cipars un speciālais simbols.';
   },
   passwordMatch: value => {
     return value === formData.value.new_password || 'Paroles nesakrīt';
@@ -215,9 +234,10 @@ const updateProfile = async () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     
     const response = await fetch('/profile', {
-      method: 'PUT',
+      method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
+        'Accept': 'application/json',
         'X-CSRF-TOKEN': csrfToken,
       },
       body: JSON.stringify(formData.value),
@@ -231,7 +251,9 @@ const updateProfile = async () => {
       formData.value.new_password = '';
       formData.value.new_password_confirmation = '';
     } else {
-      errorMessage.value = data.message || 'Kļūda atjauninot profilu';
+      errorMessage.value = data.errors
+        ? Object.values(data.errors).flat()[0]
+        : data.message || 'Kļūda atjauninot profilu';
     }
   } catch (error) {
     errorMessage.value = 'Radās kļūda. Lūdzu mēģiniet vēlreiz.';

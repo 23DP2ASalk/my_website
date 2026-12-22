@@ -3,7 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Statistic;
-use Illuminate\Http\Request;
+use App\Models\Team;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class AnalyticsController extends Controller
@@ -13,25 +14,25 @@ class AnalyticsController extends Controller
      */
     public function index()
     {
-        $userId = auth()->id();
+        $statistics = Statistic::visibleTo(auth()->user());
 
         // Overall statistics
-        $totalGames = Statistic::where('user_id', $userId)->count();
+        $totalGames = (clone $statistics)->count();
         
         // Games per sport
-        $gamesBySport = Statistic::where('user_id', $userId)
+        $gamesBySport = (clone $statistics)
             ->select('sport_type', DB::raw('count(*) as count'))
             ->groupBy('sport_type')
             ->get();
 
         // Average stats by sport
-        $averageStats = $this->getAverageStatsBySport($userId);
+        $averageStats = $this->getAverageStatsBySport($statistics);
 
         // Performance trends (last 10 games)
-        $recentTrends = $this->getRecentTrends($userId);
+        $recentTrends = $this->getRecentTrends($statistics);
 
         // Best performances
-        $bestPerformances = $this->getBestPerformances($userId);
+        $bestPerformances = $this->getBestPerformances($statistics);
 
         return view('analytics.index', [
             'totalGames' => $totalGames,
@@ -45,13 +46,13 @@ class AnalyticsController extends Controller
     /**
      * Get average statistics by sport
      */
-    private function getAverageStatsBySport($userId)
+    private function getAverageStatsBySport(Builder $statistics)
     {
-        $sports = ['Basketball', 'Football', 'Volleyball'];
+        $sports = Team::SPORT_TYPES;
         $averages = [];
 
         foreach ($sports as $sport) {
-            $stats = Statistic::where('user_id', $userId)
+            $stats = (clone $statistics)
                 ->where('sport_type', $sport)
                 ->get();
 
@@ -88,7 +89,7 @@ class AnalyticsController extends Controller
                 'tackles' => round($stats->avg('tackles'), 1),
                 'games' => $count
             ];
-        } else {
+        } elseif ($sport === 'Volleyball') {
             return [
                 'spikes' => round($stats->avg('spikes'), 1),
                 'blocks' => round($stats->avg('blocks_volleyball'), 1),
@@ -97,15 +98,20 @@ class AnalyticsController extends Controller
                 'aces' => round($stats->avg('aces'), 1),
                 'games' => $count
             ];
+        } else {
+            return [
+                'minutes_played' => round($stats->avg('minutes_played'), 1),
+                'games' => $count,
+            ];
         }
     }
 
     /**
      * Get recent performance trends
      */
-    private function getRecentTrends($userId)
+    private function getRecentTrends(Builder $statistics)
     {
-        return Statistic::where('user_id', $userId)
+        return (clone $statistics)
             ->orderBy('game_date', 'desc')
             ->take(10)
             ->get()
@@ -116,18 +122,18 @@ class AnalyticsController extends Controller
     /**
      * Get best performances
      */
-    private function getBestPerformances($userId)
+    private function getBestPerformances(Builder $statistics)
     {
         return [
-            'basketball' => Statistic::where('user_id', $userId)
+            'basketball' => (clone $statistics)
                 ->where('sport_type', 'Basketball')
                 ->orderBy('points', 'desc')
                 ->first(),
-            'football' => Statistic::where('user_id', $userId)
+            'football' => (clone $statistics)
                 ->where('sport_type', 'Football')
                 ->orderBy('goals', 'desc')
                 ->first(),
-            'volleyball' => Statistic::where('user_id', $userId)
+            'volleyball' => (clone $statistics)
                 ->where('sport_type', 'Volleyball')
                 ->orderBy('spikes', 'desc')
                 ->first(),

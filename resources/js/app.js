@@ -14,6 +14,7 @@ import Analytics from './components/Analytics.vue'
 import Exports from './components/Exports.vue'
 import AdminDashboard from './components/AdminDashboard.vue'
 import AdminUsers from './components/AdminUsers.vue'
+import Profile from './components/Profile.vue'
 
 // Create Vuetify instance
 const vuetify = createVuetify({
@@ -24,23 +25,23 @@ const vuetify = createVuetify({
     themes: {
       light: {
         colors: {
-          primary: '#2563eb',
-          secondary: '#1e40af',
-          accent: '#3b82f6',
+          primary: '#0f766e',
+          secondary: '#134e4a',
+          accent: '#84cc16',
           error: '#dc2626',
-          info: '#0ea5e9',
-          success: '#10b981',
-          warning: '#f59e0b',
+          info: '#0891b2',
+          success: '#65a30d',
+          warning: '#d97706',
         }
       },
       dark: {
         colors: {
-          primary: '#2563eb',
-          secondary: '#1e40af',
-          accent: '#3b82f6',
+          primary: '#14b8a6',
+          secondary: '#0f766e',
+          accent: '#a3e635',
           error: '#dc2626',
-          info: '#0ea5e9',
-          success: '#10b981',
+          info: '#22d3ee',
+          success: '#84cc16',
           warning: '#f59e0b',
         }
       }
@@ -60,6 +61,7 @@ app.component('analytics', Analytics)
 app.component('exports', Exports)
 app.component('admin-dashboard', AdminDashboard)
 app.component('admin-users', AdminUsers)
+app.component('profile', Profile)
 
 // Use Vuetify
 app.use(vuetify)

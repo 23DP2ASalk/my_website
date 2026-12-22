@@ -11,9 +11,10 @@
     <div id="app">
         <statistics-edit
             :statistic='@json($statistic)'
-            :sport-types='@json($sportTypes)'
+            :teams='@json($teams)'
             user-name="{{ Auth::user()->name }}"
             user-role="{{ Auth::user()->role }}"
+            :is-admin="@json(Auth::user()->isAdmin())"
             csrf-token="{{ csrf_token() }}"
         ></statistics-edit>
     </div>

@@ -5,13 +5,13 @@
       
       <v-toolbar-title class="text-h5 font-weight-bold">
         <v-icon class="mr-2">mdi-shield-crown</v-icon>
-        User Management
+        Lietotāju pārvaldība
       </v-toolbar-title>
 
       <v-spacer></v-spacer>
 
       <v-btn href="/admin" variant="text" prepend-icon="mdi-view-dashboard" class="mr-2">
-        Admin Dashboard
+        Administrācijas panelis
       </v-btn>
 
       <v-btn icon @click="toggleTheme">
@@ -32,19 +32,19 @@
             <v-list-item-subtitle>Administrator</v-list-item-subtitle>
           </v-list-item>
           <v-divider></v-divider>
-          <v-list-item href="/dashboard"><template v-slot:prepend><v-icon>mdi-home</v-icon></template><v-list-item-title>Dashboard</v-list-item-title></v-list-item>
-          <v-list-item href="/admin"><template v-slot:prepend><v-icon>mdi-shield-crown</v-icon></template><v-list-item-title>Admin Panel</v-list-item-title></v-list-item>
-          <v-list-item @click="logout"><template v-slot:prepend><v-icon>mdi-logout</v-icon></template><v-list-item-title>Logout</v-list-item-title></v-list-item>
+          <v-list-item href="/dashboard"><template v-slot:prepend><v-icon>mdi-home</v-icon></template><v-list-item-title>Pārskats</v-list-item-title></v-list-item>
+          <v-list-item href="/admin"><template v-slot:prepend><v-icon>mdi-shield-crown</v-icon></template><v-list-item-title>Admin panelis</v-list-item-title></v-list-item>
+          <v-list-item @click="logout"><template v-slot:prepend><v-icon>mdi-logout</v-icon></template><v-list-item-title>Iziet</v-list-item-title></v-list-item>
         </v-list>
       </v-menu>
     </v-app-bar>
 
     <v-navigation-drawer v-model="drawer" temporary>
       <v-list>
-        <v-list-item prepend-icon="mdi-view-dashboard" title="Admin Dashboard" href="/admin"></v-list-item>
-        <v-list-item prepend-icon="mdi-account-group" title="Manage Users" href="/admin/users"></v-list-item>
+        <v-list-item prepend-icon="mdi-view-dashboard" title="Administrācijas panelis" href="/admin"></v-list-item>
+        <v-list-item prepend-icon="mdi-account-group" title="Lietotāju pārvaldība" href="/admin/users"></v-list-item>
         <v-divider></v-divider>
-        <v-list-item prepend-icon="mdi-home" title="Back to Dashboard" href="/dashboard"></v-list-item>
+        <v-list-item prepend-icon="mdi-home" title="Atpakaļ uz pārskatu" href="/dashboard"></v-list-item>
       </v-list>
     </v-navigation-drawer>
 
@@ -78,7 +78,6 @@
                     <th>Lietotājs</th>
                     <th>Email</th>
                     <th>Role</th>
-                    <th>Statistikas</th>
                     <th>Reģistrācijas Datums</th>
                     <th>Darbības</th>
                   </tr>
@@ -96,20 +95,24 @@
                     </td>
                     <td>{{ user.email }}</td>
                     <td>
-                      <v-chip v-if="user.is_admin" color="error" size="small" prepend-icon="mdi-shield-crown">
-                        Admin
-                      </v-chip>
-                      <v-chip v-else color="info" size="small" prepend-icon="mdi-account">
-                        User
-                      </v-chip>
-                    </td>
-                    <td>
-                      <v-chip color="success" size="small">
-                        {{ user.statistics_count }}
+                      <v-chip :color="roleColor(user.role)" size="small" :prepend-icon="roleIcon(user.role)">
+                        {{ roleLabel(user.role) }}
                       </v-chip>
                     </td>
                     <td>{{ formatDate(user.created_at) }}</td>
                     <td>
+                      <v-select
+                        :model-value="user.role"
+                        :items="roleOptions"
+                        item-title="title"
+                        item-value="value"
+                        density="compact"
+                        variant="outlined"
+                        hide-details
+                        class="role-select mb-2"
+                        @update:modelValue="changeRole(user, $event)"
+                      ></v-select>
+
                       <v-btn
                         size="small"
                         :color="user.is_admin ? 'warning' : 'success'"
@@ -117,7 +120,7 @@
                         @click="confirmToggleAdmin(user)"
                       >
                         <v-icon start>{{ user.is_admin ? 'mdi-shield-off' : 'mdi-shield-check' }}</v-icon>
-                        {{ user.is_admin ? 'Remove Admin' : 'Make Admin' }}
+                        {{ user.is_admin ? 'Noņemt administratoru' : 'Piešķirt administratoru' }}
                       </v-btn>
                       
                       <v-btn
@@ -128,7 +131,7 @@
                         :disabled="user.id === currentUserId"
                       >
                         <v-icon start>mdi-delete</v-icon>
-                        Delete
+                        Dzēst
                       </v-btn>
                     </td>
                   </tr>
@@ -153,16 +156,16 @@
     <v-dialog v-model="toggleAdminDialog" max-width="500">
       <v-card>
         <v-card-title class="text-h5">
-          {{ selectedUser?.is_admin ? 'Remove Admin Rights' : 'Grant Admin Rights' }}
+          {{ selectedUser?.is_admin ? 'Noņemt administratora tiesības' : 'Piešķirt administratora tiesības' }}
         </v-card-title>
         <v-card-text>
-          Are you sure you want to {{ selectedUser?.is_admin ? 'remove admin rights from' : 'grant admin rights to' }} 
+          Vai tiešām vēlies {{ selectedUser?.is_admin ? 'noņemt administratora tiesības lietotājam' : 'piešķirt administratora tiesības lietotājam' }}
           <strong>{{ selectedUser?.name }}</strong>?
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
-          <v-btn @click="toggleAdminDialog = false">Cancel</v-btn>
-          <v-btn :color="selectedUser?.is_admin ? 'warning' : 'success'" @click="toggleAdmin">Confirm</v-btn>
+          <v-btn @click="toggleAdminDialog = false">Atcelt</v-btn>
+          <v-btn :color="selectedUser?.is_admin ? 'warning' : 'success'" @click="toggleAdmin">Apstiprināt</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -170,15 +173,15 @@
     <!-- Delete Dialog -->
     <v-dialog v-model="deleteDialog" max-width="500">
       <v-card>
-        <v-card-title class="text-h5 text-error">Delete User</v-card-title>
+        <v-card-title class="text-h5 text-error">Dzēst lietotāju</v-card-title>
         <v-card-text>
-          Are you sure you want to permanently delete <strong>{{ selectedUser?.name }}</strong>? 
-          This action cannot be undone and will also delete all their statistics ({{ selectedUser?.statistics_count }} records).
+          Vai tiešām vēlies neatgriezeniski dzēst lietotāju <strong>{{ selectedUser?.name }}</strong>? 
+          Šo darbību nevar atcelt. Dzēst arī saistītos datus.
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
-          <v-btn @click="deleteDialog = false">Cancel</v-btn>
-          <v-btn color="error" @click="deleteUser">Delete</v-btn>
+          <v-btn @click="deleteDialog = false">Atcelt</v-btn>
+          <v-btn color="error" @click="deleteUser">Dzēst</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -212,6 +215,13 @@ const drawer = ref(false);
 const toggleAdminDialog = ref(false);
 const deleteDialog = ref(false);
 const selectedUser = ref(null);
+const roleOptions = [
+  { title: 'Administrators', value: 'admin' },
+  { title: 'Treneris', value: 'coach' },
+  { title: 'Sportists', value: 'player' },
+  { title: 'Menedžeris', value: 'manager' },
+  { title: 'Analītiķis (jāapstiprina pieteikums)', value: 'analyzer', props: { disabled: true } }
+];
 
 const userInitial = computed(() => {
   return props.userName ? props.userName.charAt(0).toUpperCase() : 'A';
@@ -230,6 +240,59 @@ const formatDate = (date) => {
     month: 'long',
     day: 'numeric'
   });
+};
+
+const roleLabel = (role) => {
+  return roleOptions.find((option) => option.value === role)?.title || role;
+};
+
+const roleColor = (role) => {
+  return {
+    admin: 'error',
+    coach: 'primary',
+    player: 'info',
+    manager: 'warning',
+    analyzer: 'teal'
+  }[role] || 'secondary';
+};
+
+const roleIcon = (role) => {
+  return {
+    admin: 'mdi-shield-crown',
+    coach: 'mdi-whistle',
+    player: 'mdi-account',
+    manager: 'mdi-account-tie',
+    analyzer: 'mdi-chart-box-outline'
+  }[role] || 'mdi-account';
+};
+
+const changeRole = (user, role) => {
+  if (!role || role === user.role) return;
+
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = `/admin/users/${user.id}/role`;
+
+  const methodInput = document.createElement('input');
+  methodInput.type = 'hidden';
+  methodInput.name = '_method';
+  methodInput.value = 'PATCH';
+  form.appendChild(methodInput);
+
+  const csrfInput = document.createElement('input');
+  csrfInput.type = 'hidden';
+  csrfInput.name = '_token';
+  csrfInput.value = props.csrfToken;
+  form.appendChild(csrfInput);
+
+  const roleInput = document.createElement('input');
+  roleInput.type = 'hidden';
+  roleInput.name = 'role';
+  roleInput.value = role;
+  form.appendChild(roleInput);
+
+  document.body.appendChild(form);
+  form.submit();
 };
 
 const changePage = (page) => {
@@ -308,6 +371,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.role-select {
+  min-width: 145px;
+  max-width: 145px;
+}
+
 .hero-section {
   background: linear-gradient(135deg, #fee 0%, #fdd 100%);
   min-height: 250px;

@@ -65,7 +65,16 @@ Pilna projekta dokumentācija
 ### Admin Panel
 - 👥 Lietotāju pārvaldība
 - 🔑 Admin tiesības
-- 📊 Sistēmas statistika
+
+### Lomas un komandas
+- `player` redz tikai savu statistiku
+- `coach` un `manager` redz to komandu statistiku, kurām pievienoti
+- `analyzer` veido komandas un katrai izvēlas vienu sporta veidu; komandas spēlētāju statistikas ievadē sporta veids tiek noteikts automātiski
+- Reģistrējoties var izvēlēties `player`, `coach` vai `manager`; izvēloties `analyzer`, lietotājs iesniedz aprakstu, ko apstiprina vai noraida admins
+- `player`, `coach` un `manager` var nosūtīt pieprasījumu pievienoties analyzer izveidotai komandai; komandas analyzer pieprasījumu apstiprina vai noraida
+- Analyzer var izveidot vienreizēju pievienošanās saiti nereģistrētam spēlētājam; reģistrējoties saite izveido Player kontu un pievieno to komandai
+- Admin pārvalda lietotāju lomas, bet statistikas datus neredz
+- Jaunām vai mainītām parolēm vajag vismaz 10 rakstzīmes, lielo un mazo burtu, ciparu un speciālo simbolu; maksimālais garums ir 128 rakstzīmes. Esošās paroles netiek mainītas piespiedu kārtā.
 
 ---
 <a id="instalācija"></a>
@@ -159,11 +168,14 @@ php artisan serve
 ### Funkcijas
 - Lietotāju saraksts
 - Piešķirt/noņemt admin
+- Piešķirt lietotājiem lomas
 - Dzēst lietotājus
-- Sistēmas statistika
 
 ### Piekļuve
 Tikai lietotājiem ar `is_admin = true`
+
+Komandu un dalībnieku pārvaldība pieejama `analyzer` lomai maršrutā `/teams`. Spēlētāji, treneri un menedžeri tajā var atrast komandas un nosūtīt pievienošanās pieprasījumus.
+Analyzer ielūgumu saites var izveidot un anulēt komandas dalībnieku sadaļā.
 
 ---
 <a id="api-endpoints"></a>

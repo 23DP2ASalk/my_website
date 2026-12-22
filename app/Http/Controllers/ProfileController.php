@@ -6,13 +6,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
-    public function show()
+    public function edit()
     {
         return view('profile', [
-            'user' => Auth::user()
+            'user' => Auth::user(),
+            'success' => session('success'),
         ]);
     }
 
@@ -24,13 +27,14 @@ class ProfileController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'current_password' => ['nullable', 'required_with:new_password'],
-            'new_password' => ['nullable', 'min:8', 'confirmed'],
+            'new_password' => ['nullable', 'string', 'confirmed', Password::defaults()],
         ]);
 
-        // Verify current password if trying to change password
         if ($request->filled('current_password')) {
             if (!Hash::check($request->current_password, $user->password)) {
-                return back()->withErrors(['current_password' => 'Pašreizējā parole nav pareiza']);
+                throw ValidationException::withMessages([
+                    'current_password' => 'Pašreizējā parole nav pareiza.',
+                ]);
             }
             $user->password = Hash::make($request->new_password);
         }
@@ -38,6 +42,10 @@ class ProfileController extends Controller
         $user->name = $validated['name'];
         $user->email = $validated['email'];
         $user->save();
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Profils veiksmīgi atjaunināts!']);
+        }
 
         return back()->with('success', 'Profils veiksmīgi atjaunināts!');
     }

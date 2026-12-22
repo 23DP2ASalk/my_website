@@ -3,13 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\Statistic;
+use App\Models\Team;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class StatisticController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Statistic::where('user_id', auth()->id())
+        $query = Statistic::visibleTo(auth()->user())
+            ->with(['user:id,name', 'team:id,name'])
             ->orderBy('game_date', 'desc');
 
         // Filters...
@@ -38,36 +43,25 @@ class StatisticController extends Controller
 
     public function create()
     {
+        $this->ensureAnalyzer();
+
         return view('statistics.create', [
-            'sportTypes' => ['Basketball', 'Football', 'Volleyball']
+            'teams' => auth()->user()->createdTeams()
+                ->with(['members' => fn ($query) => $query->where('role', User::ROLE_PLAYER)])
+                ->get(['teams.id', 'teams.name', 'teams.sport_type']),
         ]);
     }
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'sport_type' => 'required|in:Basketball,Football,Volleyball',
-            'game_date' => 'required|date',
-            'minutes_played' => 'nullable|integer|min:0',
-            'notes' => 'nullable|string|max:1000',
-            'points' => 'nullable|integer|min:0',
-            'assists' => 'nullable|integer|min:0',
-            'rebounds' => 'nullable|integer|min:0',
-            'steals' => 'nullable|integer|min:0',
-            'blocks' => 'nullable|integer|min:0',
-            'goals' => 'nullable|integer|min:0',
-            'assists_football' => 'nullable|integer|min:0',
-            'shots' => 'nullable|integer|min:0',
-            'passes' => 'nullable|integer|min:0',
-            'tackles' => 'nullable|integer|min:0',
-            'spikes' => 'nullable|integer|min:0',
-            'blocks_volleyball' => 'nullable|integer|min:0',
-            'serves' => 'nullable|integer|min:0',
-            'digs' => 'nullable|integer|min:0',
-            'aces' => 'nullable|integer|min:0',
-        ]);
+        $this->ensureAnalyzer();
 
-        $validated['user_id'] = auth()->id();
+        $validated = $request->validate($this->statisticRules($request));
+        $validated['sport_type'] = $this->sportTypeForTeam($validated['team_id']);
+        $validated['custom_stats'] = $this->customStatsForSport(
+            $validated['sport_type'],
+            $validated['custom_stats'] ?? []
+        );
         Statistic::create($validated);
 
         return redirect()->route('statistics.index')
@@ -76,24 +70,85 @@ class StatisticController extends Controller
 
     public function edit(Statistic $statistic)
     {
-        if ($statistic->user_id !== auth()->id()) {
-            abort(403, 'Unauthorized');
-        }
+        $this->ensureAnalyzer();
+        $statistic = Statistic::visibleTo(auth()->user())->findOrFail($statistic->id);
 
         return view('statistics.edit', [
             'statistic' => $statistic,
-            'sportTypes' => ['Basketball', 'Football', 'Volleyball']
+            'teams' => auth()->user()->createdTeams()
+                ->with(['members' => fn ($query) => $query->where('role', User::ROLE_PLAYER)])
+                ->get(['teams.id', 'teams.name', 'teams.sport_type']),
         ]);
     }
 
     public function update(Request $request, Statistic $statistic)
     {
-        if ($statistic->user_id !== auth()->id()) {
-            abort(403, 'Unauthorized');
-        }
+        $this->ensureAnalyzer();
+        $statistic = Statistic::visibleTo(auth()->user())->findOrFail($statistic->id);
+        $validated = $request->validate($this->statisticRules($request));
+        $validated['sport_type'] = $this->sportTypeForTeam($validated['team_id']);
+        $validated['custom_stats'] = $this->customStatsForSport(
+            $validated['sport_type'],
+            $validated['custom_stats'] ?? []
+        );
+        $statistic->update($validated);
 
-        $validated = $request->validate([
-            'sport_type' => 'required|in:Basketball,Football,Volleyball',
+        return redirect()->route('statistics.index')
+            ->with('success', 'Statistics updated successfully!');
+    }
+
+    public function destroy(Statistic $statistic)
+    {
+        $this->ensureAnalyzer();
+        $statistic = Statistic::visibleTo(auth()->user())->findOrFail($statistic->id);
+        $statistic->delete();
+
+        return redirect()->route('statistics.index')
+            ->with('success', 'Statistics deleted successfully!');
+    }
+
+    public function summary()
+    {
+        $query = Statistic::visibleTo(auth()->user());
+
+        $summary = [
+            'total_games' => (clone $query)->count(),
+            'by_sport' => (clone $query)
+                ->selectRaw('sport_type, count(*) as count')
+                ->groupBy('sport_type')
+                ->get(),
+            'recent_games' => (clone $query)
+                ->orderBy('game_date', 'desc')
+                ->take(5)
+                ->get(),
+        ];
+
+        return response()->json($summary);
+    }
+
+    private function ensureAnalyzer(): void
+    {
+        abort_unless(
+            auth()->user()->role === User::ROLE_ANALYZER && !auth()->user()->isAdmin(),
+            403,
+            'Only analyzers can manage statistics.'
+        );
+    }
+
+    private function statisticRules(Request $request): array
+    {
+        return [
+            'team_id' => [
+                'required',
+                'integer',
+                Rule::exists('teams', 'id')->where('created_by', auth()->id()),
+            ],
+            'user_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->where('role', User::ROLE_PLAYER),
+                Rule::exists('team_user', 'user_id')->where('team_id', $request->input('team_id')),
+            ],
             'game_date' => 'required|date',
             'minutes_played' => 'nullable|integer|min:0',
             'notes' => 'nullable|string|max:1000',
@@ -112,42 +167,36 @@ class StatisticController extends Controller
             'serves' => 'nullable|integer|min:0',
             'digs' => 'nullable|integer|min:0',
             'aces' => 'nullable|integer|min:0',
-        ]);
-
-        $statistic->update($validated);
-
-        return redirect()->route('statistics.index')
-            ->with('success', 'Statistics updated successfully!');
+            'custom_stats' => 'nullable|array',
+        ];
     }
 
-    public function destroy(Statistic $statistic)
+    private function sportTypeForTeam(int $teamId): string
     {
-        if ($statistic->user_id !== auth()->id()) {
-            abort(403, 'Unauthorized');
+        $team = auth()->user()->createdTeams()->findOrFail($teamId);
+
+        if (!$team->sport_type) {
+            throw ValidationException::withMessages([
+                'team_id' => 'Pirms statistikas pievienošanas iestati sporta veidu komandai.',
+            ]);
         }
 
-        $statistic->delete();
-
-        return redirect()->route('statistics.index')
-            ->with('success', 'Statistics deleted successfully!');
+        return $team->sport_type;
     }
 
-    public function summary()
+    private function customStatsForSport(string $sportType, array $customStats): ?array
     {
-        $userId = auth()->id();
+        $fields = Team::SPORT_STAT_FIELDS[$sportType] ?? null;
+        if (!$fields) {
+            return null;
+        }
 
-        $summary = [
-            'total_games' => Statistic::where('user_id', $userId)->count(),
-            'by_sport' => Statistic::where('user_id', $userId)
-                ->selectRaw('sport_type, count(*) as count')
-                ->groupBy('sport_type')
-                ->get(),
-            'recent_games' => Statistic::where('user_id', $userId)
-                ->orderBy('game_date', 'desc')
-                ->take(5)
-                ->get(),
-        ];
+        $sanitized = [];
+        foreach (array_keys($fields) as $field) {
+            $value = $customStats[$field] ?? null;
+            $sanitized[$field] = is_numeric($value) ? (float) $value : null;
+        }
 
-        return response()->json($summary);
+        return $sanitized;
     }
 }

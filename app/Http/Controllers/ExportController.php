@@ -13,7 +13,7 @@ class ExportController extends Controller
      */
     public function exportCSV(Request $request)
     {
-        $query = Statistic::where('user_id', auth()->id())
+        $query = Statistic::visibleTo(auth()->user())
             ->orderBy('game_date', 'desc');
 
         // Apply filters
@@ -67,13 +67,20 @@ class ExportController extends Controller
                     $row[] = $stat->shots ?? '';
                     $row[] = $stat->tackles ?? '';
                     $row[] = '';
-                } else {
+                } elseif ($stat->sport_type === 'Volleyball') {
                     $row[] = $stat->spikes ?? '';
                     $row[] = '';
                     $row[] = $stat->blocks_volleyball ?? '';
                     $row[] = $stat->serves ?? '';
                     $row[] = $stat->digs ?? '';
                     $row[] = $stat->aces ?? '';
+                } else {
+                    $row[] = '';
+                    $row[] = '';
+                    $row[] = '';
+                    $row[] = '';
+                    $row[] = '';
+                    $row[] = '';
                 }
 
                 $row[] = $stat->notes ?? '';
@@ -92,7 +99,7 @@ class ExportController extends Controller
      */
     public function exportJSON(Request $request)
     {
-        $query = Statistic::where('user_id', auth()->id())
+        $query = Statistic::visibleTo(auth()->user())
             ->orderBy('game_date', 'desc');
 
         if ($request->sport_type && $request->sport_type !== 'all') {
@@ -117,9 +124,10 @@ class ExportController extends Controller
      */
     public function index()
     {
-        $totalGames = Statistic::where('user_id', auth()->id())->count();
+        $statistics = Statistic::visibleTo(auth()->user());
+        $totalGames = (clone $statistics)->count();
         
-        $gamesBySport = Statistic::where('user_id', auth()->id())
+        $gamesBySport = (clone $statistics)
             ->select('sport_type')
             ->selectRaw('count(*) as count')
             ->groupBy('sport_type')

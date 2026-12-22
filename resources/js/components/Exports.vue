@@ -7,8 +7,8 @@
         Stats Tracker
       </v-toolbar-title>
       <v-spacer></v-spacer>
-      <v-btn href="/dashboard" variant="text" prepend-icon="mdi-home" class="mr-2">Dashboard</v-btn>
-      <v-btn href="/statistics" variant="text" prepend-icon="mdi-chart-line" class="mr-2">Statistics</v-btn>
+      <v-btn href="/dashboard" variant="text" prepend-icon="mdi-home" class="mr-2">Pārskats</v-btn>
+      <v-btn href="/statistics" variant="text" prepend-icon="mdi-chart-line" class="mr-2">Statistika</v-btn>
       <v-btn icon @click="toggleTheme">
         <v-icon>{{ isDark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
       </v-btn>
@@ -26,19 +26,23 @@
             <v-list-item-subtitle>{{ userRole }}</v-list-item-subtitle>
           </v-list-item>
           <v-divider></v-divider>
-          <v-list-item href="/dashboard"><template v-slot:prepend><v-icon>mdi-home</v-icon></template><v-list-item-title>Dashboard</v-list-item-title></v-list-item>
-          <v-list-item href="/statistics"><template v-slot:prepend><v-icon>mdi-chart-line</v-icon></template><v-list-item-title>Statistics</v-list-item-title></v-list-item>
-          <v-list-item @click="logout"><template v-slot:prepend><v-icon>mdi-logout</v-icon></template><v-list-item-title>Logout</v-list-item-title></v-list-item>
+          <v-list-item href="/dashboard"><template v-slot:prepend><v-icon>mdi-home</v-icon></template><v-list-item-title>Pārskats</v-list-item-title></v-list-item>
+          <v-list-item href="/statistics"><template v-slot:prepend><v-icon>mdi-chart-line</v-icon></template><v-list-item-title>Statistika</v-list-item-title></v-list-item>
+          <v-list-item v-if="!isAdmin" href="/teams"><template v-slot:prepend><v-icon>mdi-account-group</v-icon></template><v-list-item-title>Komandas</v-list-item-title></v-list-item>
+          <v-list-item v-if="isAdmin" href="/admin"><template v-slot:prepend><v-icon>mdi-shield-crown</v-icon></template><v-list-item-title>Admin panelis</v-list-item-title></v-list-item>
+          <v-list-item @click="logout"><template v-slot:prepend><v-icon>mdi-logout</v-icon></template><v-list-item-title>Iziet</v-list-item-title></v-list-item>
         </v-list>
       </v-menu>
     </v-app-bar>
 
     <v-navigation-drawer v-model="drawer" temporary>
       <v-list>
-        <v-list-item prepend-icon="mdi-home" title="Dashboard" href="/dashboard"></v-list-item>
-        <v-list-item prepend-icon="mdi-chart-line" title="Statistics" href="/statistics"></v-list-item>
-        <v-list-item prepend-icon="mdi-chart-bar" title="Analytics" href="/analytics"></v-list-item>
-        <v-list-item prepend-icon="mdi-download" title="Export" href="/exports"></v-list-item>
+        <v-list-item prepend-icon="mdi-home" title="Pārskats" href="/dashboard"></v-list-item>
+        <v-list-item prepend-icon="mdi-chart-line" title="Statistika" href="/statistics"></v-list-item>
+        <v-list-item prepend-icon="mdi-chart-bar" title="Analītika" href="/analytics"></v-list-item>
+        <v-list-item prepend-icon="mdi-download" title="Eksports" href="/exports"></v-list-item>
+        <v-list-item v-if="!isAdmin" prepend-icon="mdi-account-group" title="Komandas" href="/teams"></v-list-item>
+        <v-list-item v-if="isAdmin" prepend-icon="mdi-shield-crown" title="Admin panelis" href="/admin"></v-list-item>
       </v-list>
     </v-navigation-drawer>
 
@@ -71,7 +75,7 @@
                   </v-col>
                   <v-col cols="12" md="6">
                     <div v-for="sport in gamesBySport" :key="sport.sport_type" class="mb-2">
-                      <strong>{{ sport.sport_type }}:</strong> {{ sport.count }} spēles
+                      <strong>{{ getSportLabel(sport.sport_type) }}:</strong> {{ sport.count }} spēles
                     </div>
                   </v-col>
                 </v-row>
@@ -243,6 +247,7 @@ const props = defineProps({
   gamesBySport: Array,
   userName: String,
   userRole: String,
+  isAdmin: Boolean,
   csrfToken: String
 });
 
@@ -250,10 +255,36 @@ const drawer = ref(false);
 
 const sportTypeOptions = [
   { title: 'Visi sporta veidi', value: 'all' },
-  { title: 'Basketball', value: 'Basketball' },
-  { title: 'Football', value: 'Football' },
-  { title: 'Volleyball', value: 'Volleyball' }
+  { title: 'Basketbols', value: 'Basketball' },
+  { title: 'Futbols', value: 'Football' },
+  { title: 'Volejbols', value: 'Volleyball' },
+  { title: 'Hokejs', value: 'IceHockey' },
+  { title: 'Florbols', value: 'Floorball' },
+  { title: 'Rokasbumba', value: 'Handball' },
+  { title: 'Regbijs', value: 'Rugby' },
+  { title: 'Beisbols', value: 'Baseball' },
+  { title: 'Teniss', value: 'Tennis' },
+  { title: 'Galda teniss', value: 'TableTennis' },
+  { title: 'Badmintons', value: 'Badminton' },
+  { title: 'Peldēšana', value: 'Swimming' },
+  { title: 'Vieglatlētika', value: 'Athletics' }
 ];
+
+const getSportLabel = (sport) => ({
+  Basketball: 'Basketbols',
+  Football: 'Futbols',
+  Volleyball: 'Volejbols',
+  IceHockey: 'Hokejs',
+  Floorball: 'Florbols',
+  Handball: 'Rokasbumba',
+  Rugby: 'Regbijs',
+  Baseball: 'Beisbols',
+  Tennis: 'Teniss',
+  TableTennis: 'Galda teniss',
+  Badminton: 'Badmintons',
+  Swimming: 'Peldēšana',
+  Athletics: 'Vieglatlētika'
+}[sport] || sport);
 
 const csvFilters = ref({
   sport_type: 'all',

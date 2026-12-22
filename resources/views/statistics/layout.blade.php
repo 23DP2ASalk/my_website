@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lv">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Statistics - Stats Tracker')</title>
+    <title>@yield('title', 'Statistika - Stats Tracker')</title>
     
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -44,14 +44,14 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ route('dashboard') }}">Dashboard</a>
+                        <a class="nav-link" href="{{ route('dashboard') }}">Pārskats</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ route('statistics.index') }}">My Statistics</a>
+                        <a class="nav-link" href="{{ route('statistics.index') }}">Mana statistika</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('statistics.create') }}">
-                            <i class="bi bi-plus-circle"></i> Add Stats
+                            <i class="bi bi-plus-circle"></i> Pievienot statistiku
                         </a>
                     </li>
                     <li class="nav-item dropdown">
@@ -59,12 +59,12 @@
                             <i class="bi bi-person-circle"></i> {{ Auth::user()->name }}
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="{{ route('profile') }}">Profile</a></li>
+                            <li><a class="dropdown-item" href="{{ route('profile') }}">Profils</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 <form action="{{ route('logout') }}" method="POST">
                                     @csrf
-                                    <button type="submit" class="dropdown-item">Logout</button>
+                                    <button type="submit" class="dropdown-item">Iziet</button>
                                 </form>
                             </li>
                         </ul>

@@ -1,7 +1,264 @@
 @import 'vuetify/styles';
 @import '@mdi/font/css/materialdesignicons.css';
 
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
 body {
     margin: 0;
     padding: 0;
+    font-family: "Manrope", "Segoe UI", sans-serif;
+    background: #f4f7f5;
+    color: #17312d;
+}
+
+.v-app-bar,
+.v-navigation-drawer {
+    backdrop-filter: blur(14px);
+}
+
+.v-main {
+    background:
+        radial-gradient(circle at 85% 8%, rgba(132, 204, 22, .10), transparent 26rem),
+        radial-gradient(circle at 10% 78%, rgba(20, 184, 166, .07), transparent 22rem),
+        #f4f7f5;
+}
+
+.v-theme--dark .v-main {
+    background: #111827;
+}
+
+.v-card {
+    border: 1px solid rgba(202, 214, 208, .82);
+    border-radius: 20px !important;
+    box-shadow: 0 16px 40px rgba(19, 78, 74, .08) !important;
+}
+
+.v-theme--dark .v-card {
+    border-color: rgba(148, 163, 184, .16);
+}
+
+.v-app-bar {
+    border-bottom: 1px solid rgba(255,255,255,.10);
+    background: linear-gradient(135deg, #153b36 0%, #0f766e 100%) !important;
+}
+
+.v-navigation-drawer {
+    border-right: 1px solid rgba(202,214,208,.75) !important;
+}
+
+body .hero-section {
+    min-height: 280px !important;
+    border-bottom: 1px solid rgba(202,214,208,.78);
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 82% 20%, rgba(132,204,22,.18), transparent 18rem),
+        radial-gradient(circle at 18% 100%, rgba(20,184,166,.12), transparent 18rem),
+        linear-gradient(135deg, #fbfdfb 0%, #edf6f1 100%) !important;
+}
+
+body .v-theme--dark .hero-section,
+.v-theme--dark body .hero-section {
+    background: linear-gradient(135deg, #17213a, #111827) !important;
+}
+
+body .gradient-text {
+    background: linear-gradient(135deg, #153b36, #0f766e 72%, #65a30d) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+}
+
+.v-btn {
+    border-radius: 10px !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font-weight: 700 !important;
+}
+
+.v-field {
+    border-radius: 12px !important;
+}
+
+.v-field--variant-outlined .v-field__outline__start,
+.v-field--variant-outlined .v-field__outline__end,
+.v-field--variant-outlined .v-field__outline__notch {
+    border-radius: 12px;
+}
+
+.v-card-title {
+    letter-spacing: -.015em;
+}
+
+.v-chip {
+    font-weight: 700;
+}
+
+/* Unified application shell */
+.v-app {
+    background: #f4f7f5 !important;
+}
+
+.v-app-bar {
+    height: 72px !important;
+    padding-inline: 18px;
+}
+
+.v-app-bar__nav-icon {
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 12px;
+}
+
+.v-toolbar-title {
+    letter-spacing: -.025em !important;
+}
+
+.v-navigation-drawer {
+    top: 72px !important;
+    height: calc(100% - 72px) !important;
+    padding: 14px 10px;
+}
+
+.v-navigation-drawer .v-list-item {
+    min-height: 48px;
+    margin: 3px 0;
+    border-radius: 12px;
+}
+
+.v-navigation-drawer .v-list-item--active {
+    color: #0f766e;
+    background: #edf8f4;
+}
+
+.v-main {
+    min-height: 100vh;
+}
+
+body .hero-section,
+body .hero-section.pa-8 {
+    min-height: 220px !important;
+    padding-top: 44px !important;
+    padding-bottom: 44px !important;
+}
+
+body .hero-section .text-h3,
+body .hero-section .text-md-h2 {
+    max-width: 760px;
+    margin-inline: auto;
+    line-height: 1.04;
+    letter-spacing: -.055em !important;
+}
+
+.v-main > .v-container:not(.hero-section) {
+    max-width: 1180px;
+}
+
+.v-container.my-6,
+.v-container.my-8 {
+    padding-top: 28px !important;
+    padding-bottom: 28px !important;
+}
+
+.v-card {
+    overflow: hidden;
+}
+
+.v-card-title {
+    padding: 18px 20px;
+}
+
+.v-card-text {
+    line-height: 1.65;
+}
+
+.v-card-actions {
+    gap: 8px;
+}
+
+.v-btn {
+    min-height: 42px;
+    border-radius: 11px !important;
+}
+
+.v-btn--size-x-large {
+    min-height: 52px;
+    padding-inline: 22px;
+}
+
+.v-field {
+    background: #fff;
+}
+
+.v-field--variant-outlined .v-field__overlay {
+    background: transparent;
+}
+
+.v-table {
+    border-radius: 14px;
+}
+
+.v-table th {
+    height: 52px;
+    background: #f1f6f3;
+    color: #496159;
+    font-size: .78rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+}
+
+.v-table td {
+    height: 68px;
+    border-bottom-color: #edf2ef;
+}
+
+.v-footer {
+    margin-top: 28px;
+    background: #153b36 !important;
+}
+
+.v-alert {
+    border-radius: 14px !important;
+}
+
+.v-list {
+    padding: 8px;
+}
+
+.v-list-item {
+    border-radius: 10px;
+}
+
+.v-theme--dark .v-app {
+    background: #111827 !important;
+}
+
+.v-theme--dark .v-field {
+    background: transparent;
+}
+
+.v-theme--dark .v-table th {
+    background: #1f2937;
+    color: #d1d5db;
+}
+
+@media (max-width: 960px) {
+    .v-app-bar {
+        height: 64px !important;
+        padding-inline: 8px;
+    }
+    .v-navigation-drawer {
+        top: 64px !important;
+        height: calc(100% - 64px) !important;
+    }
+    .v-app-bar .v-toolbar-title {
+        max-width: 170px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    body .hero-section,
+    body .hero-section.pa-8 {
+        min-height: 190px !important;
+        padding: 32px 16px !important;
+    }
 }

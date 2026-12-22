@@ -7,8 +7,8 @@
         Stats Tracker
       </v-toolbar-title>
       <v-spacer></v-spacer>
-      <v-btn href="/dashboard" variant="text" prepend-icon="mdi-home" class="mr-2">Dashboard</v-btn>
-      <v-btn href="/statistics" variant="text" prepend-icon="mdi-chart-line" class="mr-2">Statistics</v-btn>
+      <v-btn href="/dashboard" variant="text" prepend-icon="mdi-home" class="mr-2">Pārskats</v-btn>
+      <v-btn href="/statistics" variant="text" prepend-icon="mdi-chart-line" class="mr-2">Statistika</v-btn>
       <v-btn icon @click="toggleTheme">
         <v-icon>{{ isDark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
       </v-btn>
@@ -26,19 +26,23 @@
             <v-list-item-subtitle>{{ userRole }}</v-list-item-subtitle>
           </v-list-item>
           <v-divider></v-divider>
-          <v-list-item href="/dashboard"><template v-slot:prepend><v-icon>mdi-home</v-icon></template><v-list-item-title>Dashboard</v-list-item-title></v-list-item>
-          <v-list-item href="/statistics"><template v-slot:prepend><v-icon>mdi-chart-line</v-icon></template><v-list-item-title>Statistics</v-list-item-title></v-list-item>
-          <v-list-item @click="logout"><template v-slot:prepend><v-icon>mdi-logout</v-icon></template><v-list-item-title>Logout</v-list-item-title></v-list-item>
+          <v-list-item href="/dashboard"><template v-slot:prepend><v-icon>mdi-home</v-icon></template><v-list-item-title>Pārskats</v-list-item-title></v-list-item>
+          <v-list-item href="/statistics"><template v-slot:prepend><v-icon>mdi-chart-line</v-icon></template><v-list-item-title>Statistika</v-list-item-title></v-list-item>
+          <v-list-item v-if="!isAdmin" href="/teams"><template v-slot:prepend><v-icon>mdi-account-group</v-icon></template><v-list-item-title>Komandas</v-list-item-title></v-list-item>
+          <v-list-item v-if="isAdmin" href="/admin"><template v-slot:prepend><v-icon>mdi-shield-crown</v-icon></template><v-list-item-title>Admin panelis</v-list-item-title></v-list-item>
+          <v-list-item @click="logout"><template v-slot:prepend><v-icon>mdi-logout</v-icon></template><v-list-item-title>Iziet</v-list-item-title></v-list-item>
         </v-list>
       </v-menu>
     </v-app-bar>
 
     <v-navigation-drawer v-model="drawer" temporary>
       <v-list>
-        <v-list-item prepend-icon="mdi-home" title="Dashboard" href="/dashboard"></v-list-item>
-        <v-list-item prepend-icon="mdi-chart-line" title="Statistics" href="/statistics"></v-list-item>
-        <v-list-item prepend-icon="mdi-chart-bar" title="Analytics" href="/analytics"></v-list-item>
-        <v-list-item prepend-icon="mdi-download" title="Export" href="/exports"></v-list-item>
+        <v-list-item prepend-icon="mdi-home" title="Pārskats" href="/dashboard"></v-list-item>
+        <v-list-item prepend-icon="mdi-chart-line" title="Statistika" href="/statistics"></v-list-item>
+        <v-list-item prepend-icon="mdi-chart-bar" title="Analītika" href="/analytics"></v-list-item>
+        <v-list-item prepend-icon="mdi-download" title="Eksports" href="/exports"></v-list-item>
+        <v-list-item v-if="!isAdmin" prepend-icon="mdi-account-group" title="Komandas" href="/teams"></v-list-item>
+        <v-list-item v-if="isAdmin" prepend-icon="mdi-shield-crown" title="Admin panelis" href="/admin"></v-list-item>
       </v-list>
     </v-navigation-drawer>
 
@@ -97,7 +101,7 @@
               <v-card-text class="pa-6">
                 <div v-for="sport in gamesBySport" :key="sport.sport_type" class="mb-4">
                   <div class="d-flex justify-space-between mb-2">
-                    <span class="font-weight-bold">{{ sport.sport_type }}</span>
+                    <span class="font-weight-bold">{{ getSportLabel(sport.sport_type) }}</span>
                     <span>{{ sport.count }} spēles</span>
                   </div>
                   <v-progress-linear
@@ -177,7 +181,7 @@
                   <thead>
                     <tr>
                       <th>Datums</th>
-                      <th>Sports</th>
+                      <th>Sporta veids</th>
                       <th>Galvenais Rādītājs</th>
                       <th>Minūtes</th>
                     </tr>
@@ -185,7 +189,7 @@
                   <tbody>
                     <tr v-for="trend in recentTrends" :key="trend.id">
                       <td>{{ formatDate(trend.game_date) }}</td>
-                      <td>{{ trend.sport_type }}</td>
+                      <td>{{ getSportLabel(trend.sport_type) }}</td>
                       <td>
                         <span v-if="trend.points">{{ trend.points }} punkti</span>
                         <span v-if="trend.goals">{{ trend.goals }} vārti</span>
@@ -228,6 +232,7 @@ const props = defineProps({
   bestPerformances: Object,
   userName: String,
   userRole: String,
+  isAdmin: Boolean,
   csrfToken: String
 });
 
@@ -252,6 +257,22 @@ const getSportColor = (sport) => {
   };
   return colors[sport] || 'primary';
 };
+
+const getSportLabel = (sport) => ({
+  Basketball: 'Basketbols',
+  Football: 'Futbols',
+  Volleyball: 'Volejbols',
+  IceHockey: 'Hokejs',
+  Floorball: 'Florbols',
+  Handball: 'Rokasbumba',
+  Rugby: 'Regbijs',
+  Baseball: 'Beisbols',
+  Tennis: 'Teniss',
+  TableTennis: 'Galda teniss',
+  Badminton: 'Badmintons',
+  Swimming: 'Peldēšana',
+  Athletics: 'Vieglatlētika'
+}[sport] || sport);
 
 const formatStatLabel = (key) => {
   const labels = {

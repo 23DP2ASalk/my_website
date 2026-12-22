@@ -12,7 +12,7 @@
       <v-spacer></v-spacer>
 
       <v-btn href="/dashboard" variant="text" prepend-icon="mdi-home" class="mr-2">
-        Dashboard
+        Pārskats
       </v-btn>
 
       <v-btn icon @click="toggleTheme">
@@ -37,13 +37,21 @@
             <template v-slot:prepend>
               <v-icon>mdi-home</v-icon>
             </template>
-            <v-list-item-title>Dashboard</v-list-item-title>
+            <v-list-item-title>Pārskats</v-list-item-title>
           </v-list-item>
           <v-list-item href="/statistics">
             <template v-slot:prepend>
               <v-icon>mdi-chart-line</v-icon>
             </template>
-            <v-list-item-title>My Statistics</v-list-item-title>
+            <v-list-item-title>Mana statistika</v-list-item-title>
+          </v-list-item>
+          <v-list-item v-if="isAdmin" href="/admin">
+            <template v-slot:prepend><v-icon>mdi-shield-crown</v-icon></template>
+            <v-list-item-title>Admin panelis</v-list-item-title>
+          </v-list-item>
+          <v-list-item v-if="!isAdmin" href="/teams">
+            <template v-slot:prepend><v-icon>mdi-account-group</v-icon></template>
+            <v-list-item-title>Komandu pārvaldība</v-list-item-title>
           </v-list-item>
           <v-list-item @click="logout">
             <template v-slot:prepend>
@@ -58,9 +66,11 @@
     <!-- Navigation Drawer -->
     <v-navigation-drawer v-model="drawer" temporary>
       <v-list>
-        <v-list-item prepend-icon="mdi-home" title="Dashboard" href="/dashboard"></v-list-item>
+        <v-list-item prepend-icon="mdi-home" title="Pārskats" href="/dashboard"></v-list-item>
         <v-list-item prepend-icon="mdi-chart-line" title="Manas Statistikas" href="/statistics"></v-list-item>
-        <v-list-item prepend-icon="mdi-plus-circle" title="Pievienot Statistiku" href="/statistics/create"></v-list-item>
+        <v-list-item v-if="userRole === 'analyzer'" prepend-icon="mdi-plus-circle" title="Pievienot statistiku" href="/statistics/create"></v-list-item>
+        <v-list-item v-if="!isAdmin" prepend-icon="mdi-account-group" title="Komandas" href="/teams"></v-list-item>
+        <v-list-item v-if="isAdmin" prepend-icon="mdi-shield-crown" title="Admin panelis" href="/admin"></v-list-item>
       </v-list>
     </v-navigation-drawer>
 
@@ -74,9 +84,10 @@
               Manas Statistikas
             </h1>
             <p class="text-h6 text-medium-emphasis mb-6">
-              Seko saviem sasniegumiem un analizē progresu
+              {{ userRole === 'player' ? 'Skaties savu statistiku.' : 'Skaties komandu statistiku.' }}
             </p>
             <v-btn
+              v-if="userRole === 'analyzer'"
               href="/statistics/create"
               color="primary"
               size="x-large"
@@ -170,7 +181,7 @@
             >
               <v-card-title class="d-flex align-center bg-primary text-white">
                 <v-icon :icon="getSportIcon(stat.sport_type)" size="large" class="mr-2"></v-icon>
-                <span>{{ stat.sport_type }}</span>
+                <span>{{ getSportLabel(stat.sport_type) }}</span>
                 <v-spacer></v-spacer>
                 <v-chip size="small" color="white" variant="flat">
                   {{ formatDate(stat.game_date) }}
@@ -178,6 +189,10 @@
               </v-card-title>
 
               <v-card-text class="py-4">
+                <p v-if="stat.team || stat.user" class="text-caption text-medium-emphasis mb-2">
+                  {{ stat.team?.name || 'Bez komandas' }}
+                  <span v-if="stat.user"> · {{ stat.user.name }}</span>
+                </p>
                 <div class="stats-grid">
                   <div
                     v-for="(value, key) in getRelevantStats(stat)"
@@ -201,7 +216,7 @@
                 </div>
               </v-card-text>
 
-              <v-card-actions>
+              <v-card-actions v-if="userRole === 'analyzer'">
                 <v-btn
                   :href="`/statistics/${stat.id}/edit`"
                   size="small"
@@ -247,6 +262,7 @@
               <h3 class="mt-6 text-h5">Nav statistiku</h3>
               <p class="text-grey mt-2 mb-6">Sāc sekot saviem sasniegumiem!</p>
               <v-btn
+                v-if="userRole === 'analyzer'"
                 href="/statistics/create"
                 color="primary"
                 size="large"
@@ -312,6 +328,7 @@ const props = defineProps({
   filters: Object,
   userName: String,
   userRole: String,
+  isAdmin: Boolean,
   csrfToken: String
 });
 
@@ -323,8 +340,34 @@ const sportTypes = [
   { title: 'Visi sporta veidi', value: null },
   { title: 'Basketbols', value: 'Basketball' },
   { title: 'Futbols', value: 'Football' },
-  { title: 'Volejbols', value: 'Volleyball' }
+  { title: 'Volejbols', value: 'Volleyball' },
+  { title: 'Hokejs', value: 'IceHockey' },
+  { title: 'Florbols', value: 'Floorball' },
+  { title: 'Rokasbumba', value: 'Handball' },
+  { title: 'Regbijs', value: 'Rugby' },
+  { title: 'Beisbols', value: 'Baseball' },
+  { title: 'Teniss', value: 'Tennis' },
+  { title: 'Galda teniss', value: 'TableTennis' },
+  { title: 'Badmintons', value: 'Badminton' },
+  { title: 'Peldēšana', value: 'Swimming' },
+  { title: 'Vieglatlētika', value: 'Athletics' }
 ];
+
+const getSportLabel = (sportType) => ({
+  Basketball: 'Basketbols',
+  Football: 'Futbols',
+  Volleyball: 'Volejbols',
+  IceHockey: 'Hokejs',
+  Floorball: 'Florbols',
+  Handball: 'Rokasbumba',
+  Rugby: 'Regbijs',
+  Baseball: 'Beisbols',
+  Tennis: 'Teniss',
+  TableTennis: 'Galda teniss',
+  Badminton: 'Badmintons',
+  Swimming: 'Peldēšana',
+  Athletics: 'Vieglatlētika'
+}[sportType] || sportType);
 
 const localFilters = ref({
   sport_type: props.filters?.sport_type || null,
@@ -380,6 +423,25 @@ const getRelevantStats = (stat) => {
         'Asi': stat.aces
       };
     default:
+      if (stat.custom_stats) {
+        const labels = {
+          goals:'Vārti', assists:'Piespēles', shots:'Metieni', saves:'Atvairījumi',
+          penalty_minutes:'Soda minūtes', turnovers:'Kļūdas', tries:'Piespēles zonā',
+          conversions:'Realizācijas', points:'Punkti', tackles:'Atņemšanas',
+          penalties:'Soda sitieni', hits:'Sitieni pa bumbu', runs:'Pieskārieni mājām',
+          rbis:'Izraidīšanas punkti', strikeouts:'Izslēgumi', errors:'Kļūdas',
+          games_won:'Uzvarētās spēles', aces:'Eisi', double_faults:'Dubultkļūdas',
+          first_serve_percent:'Pirmais serves %', winners:'Uzvarētie sitieni',
+          points_won:'Uzvarētie punkti', distance_m:'Distance (m)',
+          time_seconds:'Laiks (sek.)', laps:'Garums', personal_bests:'Personīgie rekordi',
+          place:'Vieta', height_m:'Augstums (m)', attempts:'Mēģinājumi'
+        };
+        return Object.fromEntries(
+          Object.entries(stat.custom_stats)
+            .filter(([, value]) => value !== null)
+            .map(([key, value]) => [labels[key] || key, value])
+        );
+      }
       return {};
   }
 };

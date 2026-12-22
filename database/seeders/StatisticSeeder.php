@@ -21,7 +21,8 @@ class StatisticSeeder extends Seeder
                 'name' => 'Test User',
                 'email' => 'test@example.com',
                 'password' => bcrypt('password'),
-                'role' => 'user',
+                'role' => 'player',
+                'is_admin' => false,
             ]);
         }
 

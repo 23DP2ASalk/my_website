@@ -13,12 +13,13 @@
 
       <!-- MY STATISTICS BUTTON - NEW -->
       <v-btn 
+        v-if="!isAdmin"
         href="/statistics" 
         variant="text"
         prepend-icon="mdi-chart-line"
         class="mr-2"
       >
-        My Statistics
+        Mana statistika
       </v-btn>
 
       <v-btn icon @click="toggleTheme">
@@ -39,11 +40,23 @@
             <v-list-item-subtitle>{{ userRole }}</v-list-item-subtitle>
           </v-list-item>
           <v-divider></v-divider>
-          <v-list-item href="/statistics">
+          <v-list-item href="/profile">
+            <template v-slot:prepend><v-icon>mdi-account</v-icon></template>
+            <v-list-item-title>Profils</v-list-item-title>
+          </v-list-item>
+          <v-list-item v-if="!isAdmin" href="/statistics">
             <template v-slot:prepend>
               <v-icon>mdi-chart-line</v-icon>
             </template>
             <v-list-item-title>Manas statistikas</v-list-item-title>
+          </v-list-item>
+          <v-list-item v-if="!isAdmin" href="/teams">
+            <template v-slot:prepend><v-icon>mdi-account-group</v-icon></template>
+            <v-list-item-title>Komandu pārvaldība</v-list-item-title>
+          </v-list-item>
+          <v-list-item v-if="isAdmin" href="/admin">
+            <template v-slot:prepend><v-icon>mdi-shield-crown</v-icon></template>
+            <v-list-item-title>Admin panelis</v-list-item-title>
           </v-list-item>
           <v-list-item @click="logout">
             <template v-slot:prepend>
@@ -61,15 +74,17 @@
         <v-list-item prepend-icon="mdi-home" title="Sākums" @click="scrollTo('home')"></v-list-item>
         
         <!-- STATISTICS LINK - NEW -->
-        <v-list-item prepend-icon="mdi-chart-line" title="Manas Statistikas" href="/statistics"></v-list-item>
+        <v-list-item v-if="!isAdmin" prepend-icon="mdi-chart-line" title="Statistika" href="/statistics"></v-list-item>
+        <v-list-item v-if="!isAdmin" prepend-icon="mdi-account-group" title="Komandas" href="/teams"></v-list-item>
+        <v-list-item v-if="isAdmin" prepend-icon="mdi-shield-crown" title="Admin panelis" href="/admin"></v-list-item>
         
         <v-list-item prepend-icon="mdi-information" title="Par mums"></v-list-item>
         
-        <v-list-group value="Services">
+        <v-list-group v-if="!isAdmin" value="Services">
           <template v-slot:activator="{ props }">
             <v-list-item v-bind="props" prepend-icon="mdi-cog" title="Pakalpojumi"></v-list-item>
           </template>
-          <v-list-item prepend-icon="mdi-chart-line" title="Statistikas ievadīšana" href="/statistics/create"></v-list-item>
+          <v-list-item v-if="userRole === 'analyzer'" prepend-icon="mdi-chart-line" title="Statistikas ievadīšana" href="/statistics/create"></v-list-item>
           <v-list-item prepend-icon="mdi-view-list" title="Skatīt statistikas" href="/statistics"></v-list-item>
           <v-list-item prepend-icon="mdi-chart-bar" title="Datu analīze" href="/analytics"></v-list-item>
           <v-list-item prepend-icon="mdi-download" title="Datu eksports" href="/exports"></v-list-item>
@@ -81,6 +96,18 @@
 
     <!-- Main Content -->
     <v-main>
+      <v-container v-if="analyzerApplication" class="pb-0">
+        <v-alert
+          :type="analyzerApplication.status === 'approved' ? 'success' : analyzerApplication.status === 'rejected' ? 'warning' : 'info'"
+          variant="tonal"
+        >
+          <strong>Analyzer pieteikums:</strong>
+          <span v-if="analyzerApplication.status === 'pending'">gaida administratora izvērtējumu.</span>
+          <span v-else-if="analyzerApplication.status === 'approved'">apstiprināts. Tagad vari izveidot komandu.</span>
+          <span v-else>noraidīts. Tavs konts paliek ar lomu {{ userRole }}.</span>
+        </v-alert>
+      </v-container>
+
       <!-- Hero Section -->
       <v-container fluid class="hero-section pa-8">
         <v-row justify="center">
@@ -94,6 +121,7 @@
             
             <!-- START TRACKING BUTTON - NEW -->
             <v-btn
+              v-if="userRole === 'analyzer'"
               href="/statistics/create"
               color="primary"
               size="x-large"
@@ -161,6 +189,7 @@
               class="sport-card"
             >
               <v-img
+                v-if="sport.image"
                 :src="sport.image"
                 height="200"
                 cover
@@ -170,6 +199,10 @@
                   {{ sport.icon }} {{ sport.title }}
                 </v-card-title>
               </v-img>
+              <div v-else class="floorball-cover" :style="{ '--sport-accent': sport.accent || '#84cc16' }">
+                <span class="floorball-icon">{{ sport.icon }}</span>
+                <span class="floorball-title">{{ sport.title }}</span>
+              </div>
               
               <v-card-text class="py-4">
                 <p>{{ sport.description }}</p>
@@ -178,6 +211,7 @@
               <!-- UPDATED BUTTONS - NEW -->
               <v-card-actions class="pa-4">
                 <v-btn
+                  v-if="userRole === 'analyzer'"
                   :href="`/statistics/create?sport=${sport.sportType}`"
                   color="primary"
                   variant="flat"
@@ -306,9 +340,11 @@
           >
             <v-card elevation="4" hover class="h-100 d-flex flex-column">
               <v-img
-                :src="article.image || 'https://via.placeholder.com/400x200?text=No+Image'"
+                v-if="article.image"
+                :src="article.image"
                 height="200"
                 cover
+                @error="article.image = null"
               >
                 <v-chip
                   class="ma-2"
@@ -318,14 +354,25 @@
                   {{ article.source.name }}
                 </v-chip>
               </v-img>
+              <div v-else class="news-image-fallback">
+                <img
+                  v-if="article.source.icon"
+                  :src="article.source.icon"
+                  :alt="`${article.source.name} logotips`"
+                  class="news-source-icon"
+                  @error="article.source.icon = null"
+                >
+                <v-icon v-else size="44" color="white">mdi-newspaper-variant-outline</v-icon>
+                <span class="news-source-name">{{ article.source.name }}</span>
+              </div>
 
               <v-card-title class="text-h6">
-                {{ article.title }}
+                {{ cleanNewsText(article.title) }}
               </v-card-title>
 
               <v-card-text class="flex-grow-1">
-                <p class="text-medium-emphasis mb-2">
-                  {{ article.description || 'Nav apraksta.' }}
+                <p class="text-medium-emphasis mb-2 news-description">
+                  {{ cleanNewsText(article.description) || 'Nav apraksta.' }}
                 </p>
                 <p class="text-caption">
                   <v-icon size="small">mdi-calendar</v-icon>
@@ -337,6 +384,7 @@
                 <v-btn
                   :href="article.url"
                   target="_blank"
+                  rel="noopener noreferrer"
                   color="primary"
                   variant="flat"
                   block
@@ -428,6 +476,7 @@
 
         <v-card-actions>
           <v-btn
+            v-if="userRole === 'analyzer'"
             :href="`/statistics/create?sport=${selectedSport.sportType}`"
             color="primary"
             variant="flat"
@@ -455,6 +504,8 @@ const theme = useTheme();
 const props = defineProps({
   userName: String,
   userRole: String,
+  isAdmin: Boolean,
+  analyzerApplication: Object,
   logoutRoute: String,
 });
 
@@ -496,6 +547,97 @@ const sports = ref([
     description: 'Reģistrējiet volejbola statistiku: servēšana, uzbrukumi, bloķi, uzkritieni.',
     image: 'https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?w=400',
     detailedText: 'Volejbola statistikas modulis ļauj detalizēti uzglabāt servēšanas un uzbrukumu statistiku.',
+  },
+  {
+    id: 4,
+    title: 'Hokejs',
+    sportType: 'IceHockey',
+    icon: '🏒',
+    description: 'Ievadiet hokeja spēļu rādītājus: vārti, piespēles, metieni, atvairījumi un soda minūtes.',
+    image: 'https://images.unsplash.com/photo-1580748140050-a7c1c14a1e6f?w=700',
+    detailedText: 'Hokeja modulis ļauj analizēt uzbrukuma, aizsardzības un vārtsarga sniegumu.',
+  },
+  {
+    id: 5,
+    title: 'Florbols',
+    sportType: 'Floorball',
+    icon: '🏑',
+    description: 'Reģistrējiet florbola vārtus, piespēles, metienus, atvairījumus un soda minūtes.',
+    image: null,
+    accent: '#84cc16',
+    detailedText: 'Florbola statistikā redzami uzbrukuma un aizsardzības svarīgākie rādītāji.',
+  },
+  {
+    id: 6,
+    title: 'Rokasbumba',
+    sportType: 'Handball',
+    icon: '🤾',
+    description: 'Izsekojiet rokasbumbas vārtus, piespēles, metienus, atvairījumus un kļūdas.',
+    image: 'https://images.unsplash.com/photo-1599058945522-28d584b6f0ff?w=700',
+    detailedText: 'Rokasbumbas modulis apvieno uzbrukuma un vārtsarga efektivitāti.',
+  },
+  {
+    id: 7,
+    title: 'Regbijs',
+    sportType: 'Rugby',
+    icon: '🏉',
+    description: 'Apkopojiet piespeles zonā, realizācijas, punktus, atņemšanas un soda sitienus.',
+    image: 'https://images.unsplash.com/photo-1517466787929-bc90951d0974?w=700',
+    detailedText: 'Regbija statistikā var sekot uzbrukuma punktiem un fiziskajai spēlei.',
+  },
+  {
+    id: 8,
+    title: 'Beisbols',
+    sportType: 'Baseball',
+    icon: '⚾',
+    description: 'Ievadiet sitienus pa bumbu, punktus, izraidīšanas punktus, izslēgumus un kļūdas.',
+    image: 'https://images.unsplash.com/photo-1508344928921-ccbec0d1c7fe?w=700',
+    detailedText: 'Beisbola modulis palīdz novērtēt sitēju un aizsardzības sniegumu.',
+  },
+  {
+    id: 9,
+    title: 'Teniss',
+    sportType: 'Tennis',
+    icon: '🎾',
+    description: 'Izsekojiet geimus, eisus, dubultkļūdas, serves precizitāti un uzvarētos sitienus.',
+    image: 'https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?w=700',
+    detailedText: 'Tenisa modulis atspoguļo uzvarētās spēles un serves efektivitāti.',
+  },
+  {
+    id: 10,
+    title: 'Galda teniss',
+    sportType: 'TableTennis',
+    icon: '🏓',
+    description: 'Reģistrējiet partijas, punktus, eisus, kļūdas un uzvarētus sitienus.',
+    image: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=700',
+    detailedText: 'Galda tenisa statistika ļauj analizēt precizitāti un mača ritmu.',
+  },
+  {
+    id: 11,
+    title: 'Badmintons',
+    sportType: 'Badminton',
+    icon: '🏸',
+    description: 'Apkopojiet partijas, punktus, eisus, kļūdas un uzvarētus sitienus.',
+    image: 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=700',
+    detailedText: 'Badmintona moduļa rādītāji palīdz novērtēt uzbrukuma precizitāti.',
+  },
+  {
+    id: 12,
+    title: 'Peldēšana',
+    sportType: 'Swimming',
+    icon: '🏊',
+    description: 'Ievadiet distanci, laiku, garumus, personiskos rekordus un finiša vietu.',
+    image: 'https://images.unsplash.com/photo-1530137073520-5e62e8f7f0e0?w=700',
+    detailedText: 'Peldēšanas modulis atbalsta sacensību un treniņu rezultātu analīzi.',
+  },
+  {
+    id: 13,
+    title: 'Vieglatlētika',
+    sportType: 'Athletics',
+    icon: '🏃',
+    description: 'Izsekojiet distanci, laiku, augstumu, mēģinājumus un sacensību vietu.',
+    image: 'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=700',
+    detailedText: 'Vieglatlētikā varat saglabāt rezultātus dažādām disciplīnām un sacensību mēģinājumiem.',
   },
 ]);
 
@@ -582,11 +724,11 @@ const searchNews = async () => {
       `/news?q=${encodeURIComponent(newsSearchQuery.value)}`
     );
 
-    if (!response.ok) {
-      throw new Error('Neizdevās ielādēt ziņas');
-    }
-
     const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Neizdevās ielādēt ziņas');
+    }
 
     if (data.articles && data.articles.length > 0) {
       newsArticles.value = data.articles;
@@ -598,6 +740,12 @@ const searchNews = async () => {
   } finally {
     newsLoading.value = false;
   }
+};
+
+const cleanNewsText = (text) => {
+  const textarea = document.createElement('textarea');
+  textarea.innerHTML = String(text || '').replace(/<[^>]*>/g, ' ');
+  return textarea.value.replace(/\s+/g, ' ').trim();
 };
 
 const saveToHistory = (query) => {
@@ -922,5 +1070,68 @@ html {
 .v-list-item:hover {
   background-color: rgba(37, 99, 235, 0.1);
   transform: translateX(5px);
+}
+
+.floorball-cover {
+  height: 200px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 72% 24%, rgba(163, 230, 53, .70), transparent 7rem),
+    linear-gradient(135deg, #153b36 0%, #0f766e 58%, #65a30d 100%);
+  border-bottom: 1px solid rgba(255,255,255,.12);
+}
+
+.floorball-icon {
+  font-size: 4.8rem;
+  line-height: 1;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,.22));
+}
+
+.floorball-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+.news-image-fallback {
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background:
+    radial-gradient(circle at 70% 32%, rgba(163, 230, 53, .42), transparent 8rem),
+    linear-gradient(135deg, #153b36, #0f766e);
+}
+
+.news-source-icon {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #fff;
+  padding: 7px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.18);
+}
+
+.news-source-name {
+  color: #fff;
+  font-size: .9rem;
+  font-weight: 800;
+  text-shadow: 0 1px 5px rgba(0,0,0,.28);
+}
+
+.news-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 </style>
